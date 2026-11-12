@@ -9,13 +9,15 @@ export const config = {
   allianceTab: "Alliance",
   garlandTab: "Garland",
 
-  // ── Order Fulfillment Tracker (separate spreadsheet) ─────────────────
-  // Used by the Asmodee at-risk-order check to exclude orders already
-  // locked into a supplier order (e.g. Monday's 9am Asmodee order) —
-  // presence of an (Order Name, SKU) pair here means that specific unit
-  // is already being handled, so it shouldn't be re-flagged as at-risk.
-  orderFulfillmentSpreadsheetId: "1rsUU7qZJZGhivsofBiFPa7FK6qnHosrxps10NYzLxAE",
-  orderNeedsTab: "Order Needs",
+  // ── Weekly Orders sheet (separate spreadsheet) ───────────────────────
+  // Used by both digests' open-order checks to exclude orders already
+  // locked into a supplier order. The "Order Lines" tab has one row per
+  // (Order, SKU) written at lock time; a pair with Ordered > 0 there means
+  // that unit is already being handled, so it isn't flagged. Orders that are
+  // only collected (Ledger tab) but not yet locked are intentionally NOT
+  // excluded.
+  orderLinesSpreadsheetId: "1wHisaKXPcRpgXH9HXw6sdvTQi25QZoLj4cHPxSYlFrQ",
+  orderLinesTab: "Order Lines",
 
   // TODO (confirm before first run): the tab name for the master product
   // list that has the "Variant Inventory Policy" / "Variant SKU" / "Tags"

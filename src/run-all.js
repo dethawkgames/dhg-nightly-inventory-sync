@@ -58,14 +58,14 @@ async function main() {
     if (flippedToContinue.length > 0) {
       try {
         const token = await getAccessToken();
-        // If Order Needs can't be read, still send the list (unfiltered) with a
+        // If Order Lines can't be read, still send the list (unfiltered) with a
         // warning, so it can be cross-checked by hand.
         let lockedOrderSkus = new Set();
         try {
           lockedOrderSkus = await fetchLockedOrderSkus();
         } catch (err) {
-          console.error("Order Needs read failed; sending unfiltered open-order list:", err);
-          awaitingOrdersWarning = `Order Needs could not be read (${err.message || err}), so the "already ordered" exclusion was NOT applied. Cross-check this list against Order Needs manually.`;
+          console.error("Order Lines read failed; sending unfiltered open-order list:", err);
+          awaitingOrdersWarning = `Order Lines could not be read (${err.message || err}), so the "already ordered" exclusion was NOT applied. Cross-check this list against Order Lines manually.`;
         }
         awaitingOrders = await findOrdersForNewlyContinueSkus(token, flippedToContinue, lockedOrderSkus);
         console.log(`  ${awaitingOrders.length} open order line(s) found`);

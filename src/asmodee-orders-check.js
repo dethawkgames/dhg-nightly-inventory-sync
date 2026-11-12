@@ -4,11 +4,15 @@ import { graphql } from "./push-to-shopify.js";
 
 // ── Already-locked (Order Name, SKU) pairs ───────────────────────────────
 //
-// Reads the Order Needs tab from the Order Fulfillment Tracker (a
-// different spreadsheet from the Product SKUs one). Presence of a row
-// here — any Stage — means that unit is already locked into a supplier
-// order (e.g. Monday's 9am Asmodee order), so the at-risk check should
-// not re-flag it even if the item's policy just flipped to DENY.
+// Reads the Order Lines tab of the Weekly Orders sheet. Order Lines gets one
+// row per (Order, SKU) when a supplier order is locked, with an Ordered
+// quantity. A pair with Ordered > 0 means that unit is already locked into a
+// supplier order (e.g. Monday's order), so the open-order checks should not
+// re-flag it. Orders that are only collected but not yet locked live in the
+// Ledger tab and are deliberately not read here.
+//
+// Columns are located by header name, so adding or reordering columns in the
+// sheet won't silently break the lookup.
 export async function fetchLockedOrderSkus() {
   const creds = JSON.parse(config.googleServiceAccountJson);
   const auth = new google.auth.GoogleAuth({
@@ -17,15 +21,32 @@ export async function fetchLockedOrderSkus() {
   });
   const sheets = google.sheets({ version: "v4", auth });
   const res = await sheets.spreadsheets.values.get({
-    spreadsheetId: config.orderFulfillmentSpreadsheetId,
-    range: `${config.orderNeedsTab}!A:B`, // Order Name, SKU
+    spreadsheetId: config.orderLinesSpreadsheetId,
+    range: `${config.orderLinesTab}!A:Z`,
   });
-  const rows = res.data.values || [];
+  return parseLockedOrderSkus(res.data.values || []);
+}
+
+// Split out from fetchLockedOrderSkus() so it can be tested without Sheets.
+export function parseLockedOrderSkus(rows) {
+  const [header = [], ...body] = rows;
+  const col = (name) =>
+    header.findIndex((h) => String(h || "").trim().toLowerCase() === name.toLowerCase());
+  const orderCol = col("Order");
+  const skuCol = col("SKU");
+  const orderedCol = col("Ordered");
+  if (orderCol < 0 || skuCol < 0 || orderedCol < 0) {
+    throw new Error(
+      `${config.orderLinesTab} is missing an expected header (need Order, SKU, Ordered); got: ${header.join(", ") || "(empty)"}`
+    );
+  }
+
   const locked = new Set();
-  for (const row of rows.slice(1)) {
-    const orderName = (row[0] || "").trim();
-    const sku = (row[1] || "").trim();
-    if (orderName && sku) locked.add(`${orderName}|${sku}`);
+  for (const row of body) {
+    const orderName = String(row[orderCol] ?? "").trim();
+    const sku = String(row[skuCol] ?? "").trim();
+    const ordered = Number(String(row[orderedCol] ?? "").trim());
+    if (orderName && sku && ordered > 0) locked.add(`${orderName}|${sku}`);
   }
   return locked;
 }
@@ -108,7 +129,7 @@ export async function findAtRiskOrders(token, flippedToDeny, lockedOrderSkus = n
 // partially-refunded orders only report what is genuinely still owed).
 //
 // Same as findAtRiskOrders(): any (Order Name, SKU) pair already present in
-// the Order Needs tracker (lockedOrderSkus) is skipped, since that unit is
+// Order Lines (lockedOrderSkus) is skipped, since that unit is
 // already locked into a supplier order and doesn't need flagging.
 //
 // `gql` is injectable only so the logic can be tested without Shopify.
