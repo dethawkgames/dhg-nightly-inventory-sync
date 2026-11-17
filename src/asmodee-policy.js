@@ -46,10 +46,21 @@ export async function fetchGarlandSkus() {
 // Priority order per variant:
 //   1. Active preorder (tag `preorder` + unexpired `release-date-*` tag)
 //      -> forced CONTINUE, mirrors Step 3a of the weekly skill
+//   1b. Product carries an ignore tag (default `manual`) -> untouched.
+//      store.asmodee.com can show a product as available when retailers
+//      can't actually get it (limited supply), so these are managed by
+//      hand. Preorder (1) still wins over this.
 //   2. SKU present in Garland -> forced CONTINUE (see note above)
 //   3. SKU found on store.asmodee.com -> CONTINUE if available, else DENY
 //   4. No B2C signal and not in Garland -> untouched (still governed only
 //      by the weekly report-based asmodee-inventory-policy skill)
+// Products with any of these tags are skipped by the nightly sync.
+// Override/extend with ASMODEE_IGNORE_TAGS (comma-separated). Case-insensitive.
+const IGNORE_TAGS = (process.env.ASMODEE_IGNORE_TAGS || "manual")
+  .split(",")
+  .map((t) => t.trim().toLowerCase())
+  .filter(Boolean);
+
 export function computeAsmodeeTargets(variants, b2cAvailability, garlandSkus) {
   const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD, UTC
   const results = [];
@@ -76,6 +87,10 @@ export function computeAsmodeeTargets(variants, b2cAvailability, garlandSkus) {
         });
         continue;
       }
+    }
+
+    if (tags.some((t) => IGNORE_TAGS.includes(t.toLowerCase()))) {
+      continue; // ignore-tagged (e.g. `manual`): leave policy untouched
     }
 
     if (garlandSkus.has(sku)) {
