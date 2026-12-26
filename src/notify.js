@@ -94,7 +94,7 @@ function renderAwaitingOrdersHtml(awaitingOrders, awaitingOrdersError, awaitingO
     `;
 }
 
-export async function notifyRunResult({ udRowCount, garlandRowCount, changes, shopifyResult, atRisk = [], atRiskError, awaitingOrders = [], awaitingOrdersError, awaitingOrdersWarning, error }) {
+export async function notifyRunResult({ udRowCount, garlandRowCount, changes, shopifyResult, atRisk = [], atRiskError, awaitingOrders = [], awaitingOrdersError, awaitingOrdersWarning, udError, error }) {
   if (error) {
     await sendEmail({
       subject: "⚠️ Nightly inventory sync failed",
@@ -113,6 +113,11 @@ export async function notifyRunResult({ udRowCount, garlandRowCount, changes, sh
   if (awaitingOrders.length > 0) {
     subject += `, ${awaitingOrders.length} open order line(s) now sellable`;
   }
+
+  if (udError) subject = `⚠️ UD failed, Garland only. ${subject}`;
+  const udHtml = udError
+    ? `<p style="color:#b00;"><b>Universal Dist download failed.</b> Only Garland was refreshed. Alliance items are using the last good download, so their stock may be out of date.</p><pre>${esc(udError.message || udError)}</pre>`
+    : "";
 
   const atRiskHtml = renderAtRiskHtml(atRisk);
   const atRiskErrorHtml = atRiskError
@@ -134,7 +139,8 @@ export async function notifyRunResult({ udRowCount, garlandRowCount, changes, sh
   await sendEmail({
     subject,
     html: `
-      <p>UD rows synced: ${udRowCount} · Garland rows synced: ${garlandRowCount}</p>
+      ${udHtml}
+      <p>UD rows synced: ${udRowCount ?? "none (kept last good data)"} · Garland rows synced: ${garlandRowCount}</p>
       ${atRiskHtml}
       ${atRiskErrorHtml}
       ${awaitingHtml}

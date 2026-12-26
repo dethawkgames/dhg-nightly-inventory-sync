@@ -60,16 +60,19 @@ export async function syncToSheets({ udPath, garlandPath }) {
   const auth = getAuth();
   const sheets = google.sheets({ version: "v4", auth });
 
-  const udRows = parseCsv(udPath);
+  const udRows = udPath ? parseCsv(udPath) : null;
   const garlandRows = parseXlsx(garlandPath, 2); // header=2, matches update_inventory.py
 
-  await writeTab(sheets, config.allianceTab, toGrid(udRows));
+  // No UD file: do NOT clear the Alliance tab. The policy step reads it, and
+  // an empty tab would flip every alliance-tagged product to DENY.
+  if (udRows) await writeTab(sheets, config.allianceTab, toGrid(udRows));
   await writeTab(sheets, config.garlandTab, toGrid(garlandRows));
 
-  console.log(`Wrote ${udRows.length} rows to "${config.allianceTab}"`);
+  if (udRows) console.log(`Wrote ${udRows.length} rows to "${config.allianceTab}"`);
+  else console.log(`Kept existing "${config.allianceTab}" tab (no UD file)`);
   console.log(`Wrote ${garlandRows.length} rows to "${config.garlandTab}"`);
 
-  return { udRowCount: udRows.length, garlandRowCount: garlandRows.length };
+  return { udRowCount: udRows ? udRows.length : null, garlandRowCount: garlandRows.length };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

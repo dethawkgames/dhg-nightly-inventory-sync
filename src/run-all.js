@@ -9,7 +9,7 @@ import { notifyRunResult } from "./notify.js";
 async function main() {
   try {
     console.log("Step 1/4: downloading UD + Garland files...");
-    const { udPath, garlandPath } = await downloadAll();
+    const { udPath, udError, garlandPath } = await downloadAll();
 
     console.log("Step 2/4: syncing to Google Sheets...");
     const { udRowCount, garlandRowCount } = await syncToSheets({ udPath, garlandPath });
@@ -75,7 +75,7 @@ async function main() {
       }
     }
 
-    await notifyRunResult({ udRowCount, garlandRowCount, changes, shopifyResult, atRisk, atRiskError, awaitingOrders, awaitingOrdersError, awaitingOrdersWarning });
+    await notifyRunResult({ udRowCount, garlandRowCount, changes, shopifyResult, atRisk, atRiskError, awaitingOrders, awaitingOrdersError, awaitingOrdersWarning, udError });
     console.log("Nightly sync complete.");
   } catch (error) {
     console.error("Nightly sync failed:", error);

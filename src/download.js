@@ -114,9 +114,19 @@ export async function downloadAll() {
   const browser = await chromium.launch({ headless: true });
 
   try {
-    const udPath = await downloadUD(browser);
+    // A UD outage must not block Garland (separate company, separate stock).
+    // udPath stays null on failure, and sync-to-sheets then leaves the
+    // Alliance tab holding the last good download.
+    let udPath = null;
+    let udError;
+    try {
+      udPath = await downloadUD(browser);
+    } catch (err) {
+      udError = err;
+      console.error("UD download failed; continuing with Garland only:", err);
+    }
     const garlandPath = await downloadGarland(browser);
-    return { udPath, garlandPath };
+    return { udPath, udError, garlandPath };
   } finally {
     await browser.close();
   }
